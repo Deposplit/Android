@@ -157,6 +157,11 @@
     <string name="settings_regenerate_result">%1$d von %2$d Kontakt(en) benachrichtigt.</string>
     <string name="settings_regenerate_error">Identität konnte nicht neu erzeugt werden</string>
     <string name="settings_regenerate_drain_warning">Einige bereits an Sie unterwegs befindliche Anteile konnten vor dem Wechsel zu den neuen Schlüsseln nicht eingesammelt werden. Diese kommen später von selbst an.</string>
+    <string name="settings_about_title">Über Deposplit</string>
+    <string name="settings_about_support">Support</string>
+    <string name="settings_about_privacy_policy">Datenschutzerklärung</string>
+    <string name="settings_about_terms_of_service">Nutzungsbedingungen</string>
+    <string name="settings_about_imprint">Impressum</string>
 
     <!-- Deposit -->
     <string name="deposit_title">Geheimnis aufteilen &amp; verteilen</string>

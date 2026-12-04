@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -264,6 +265,27 @@ fun SettingsScreen(onNavigateBack: () -> Unit, onNavigateToPaywall: () -> Unit) 
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(errorRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
+            Spacer(Modifier.height(24.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+            // Each label is the title of the page it opens, in either language, so the app and
+            // the site name it alike. The browser asks for the phone's language.
+            Text(stringResource(R.string.settings_about_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            val uriHandler = LocalUriHandler.current
+            for ((label, url) in listOf(
+                R.string.settings_about_support to Website.SUPPORT,
+                R.string.settings_about_privacy_policy to Website.PRIVACY_POLICY,
+                R.string.settings_about_terms_of_service to Website.TERMS_OF_SERVICE,
+                R.string.settings_about_imprint to Website.IMPRINT,
+            )) {
+                // openUri throws when nothing can show a web page, and a tap in Settings must not
+                // be what crashes the app.
+                TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) {
+                    Text(stringResource(label))
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 

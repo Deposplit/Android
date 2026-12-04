@@ -157,6 +157,11 @@
     <string name="settings_regenerate_result">Notified %1$d of %2$d contact(s).</string>
     <string name="settings_regenerate_error">Failed to regenerate identity</string>
     <string name="settings_regenerate_drain_warning">Some shares on their way to you could not be collected before the switch to the new keys. They will still arrive later, on their own.</string>
+    <string name="settings_about_title">About Deposplit</string>
+    <string name="settings_about_support">Support</string>
+    <string name="settings_about_privacy_policy">Privacy Policy</string>
+    <string name="settings_about_terms_of_service">Terms of Service</string>
+    <string name="settings_about_imprint">Imprint</string>
 
     <!-- Deposit -->
     <string name="deposit_title">Split &amp; Share Secret</string>
