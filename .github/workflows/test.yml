@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Set up JDK 25
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
@@ -37,3 +39,19 @@ jobs:
       # this workflow does on purpose via cancel-in-progress.
       if: success() || failure()
       run: ./gradlew :app:lintDebug
+
+  zizmor:
+    name: Workflow linter (zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Lint the workflows
+      # Fails this job on findings and annotates them, rather than uploading them to code
+      # scanning, where nothing would fail.
+      uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+      with:
+        advanced-security: false
+        annotations: true

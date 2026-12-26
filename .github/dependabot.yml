@@ -4,6 +4,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # A release only gets proposed once it is a week old, which gives a compromised one time to be
+    # noticed and pulled first.
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: [ "*" ]
@@ -12,6 +16,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     groups:
       gradle:
         patterns: [ "*" ]

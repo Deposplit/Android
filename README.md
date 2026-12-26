@@ -132,7 +132,8 @@ kept in sync.
 
 `.github/workflows/test.yml` runs `./gradlew test` and then `./gradlew :app:lintDebug` on every
 push, on pull requests targeting `main`, and weekly. No emulator or device is involved.
-Dependabot updates Gradle dependencies and pinned action SHAs weekly.
+A second job lints the workflows with [zizmor](https://docs.zizmor.sh), and fails on any finding.
+Dependabot updates Gradle dependencies and pinned action SHAs weekly, once a release is a week old.
 
 Lint runs `checkOnly`, not the full set: `MissingTranslation`, `NewApi`, `ObsoleteSdkInt` and
 `PermissionImpliesUnsupportedChromeOsHardware`, all as errors. A check outside that set cannot
