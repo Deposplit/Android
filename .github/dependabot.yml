@@ -21,3 +21,9 @@ updates:
     groups:
       gradle:
         patterns: [ "*" ]
+    ignore:
+      # CodeQL reads Kotlin only up to a certain version, 2.4.2x for now, and codeql.yml fails on
+      # anything newer. Bump minor versions manually, once CodeQL supports them:
+      # https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: [ "version-update:semver-minor", "version-update:semver-major" ]
