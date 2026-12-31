@@ -15,12 +15,13 @@ package com.deposplit.value_objects
  * bare hardcoded constant — see [ContactManagement]'s length checks.
  */
 enum class CipherSuite(val wireValue: String, val verifyKeyLength: Int, val encKeyLength: Int) {
-    ED25519_X25519_V1("ed25519+x25519-v1", verifyKeyLength = 32, encKeyLength = 32);
+    /** ML-DSA-65 (FIPS 204) and X-Wing, the hybrid of ML-KEM-768 and X25519. */
+    ML_DSA_65_X_WING_V1("mldsa65+xwing-v1", verifyKeyLength = 1952, encKeyLength = 1216);
 
     companion object {
         fun fromWire(value: String): CipherSuite? = entries.find { it.wireValue == value }
 
         /** The only suite this codebase's key generation can produce today. */
-        val current: CipherSuite = ED25519_X25519_V1
+        val current: CipherSuite = ML_DSA_65_X_WING_V1
     }
 }

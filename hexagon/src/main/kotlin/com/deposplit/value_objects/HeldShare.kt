@@ -7,7 +7,7 @@ data class HeldShare(
     val id: UUID,
     val secretId: UUID,
     val label: String,
-    // The sender's stable local contact id — not their Ed25519 key — so this record survives a
+    // The sender's stable local contact id — not their verify key — so this record survives a
     // sender key rotation/recovery.
     val contactId: UUID,
     // Denormalized snapshot of the sender's pseudonym at pickup time, so a share from a

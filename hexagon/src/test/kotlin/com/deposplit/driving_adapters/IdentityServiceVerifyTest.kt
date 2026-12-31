@@ -1,6 +1,7 @@
 package com.deposplit.driving_adapters
 
 import com.deposplit.driven_ports.IdentityStore
+import com.deposplit.value_objects.CipherSuite
 import com.deposplit.value_objects.KeyPairMaterial
 import com.deposplit.value_objects.TransportSuite
 import com.deposplit.value_objects.UnsupportedTransportSuiteException
@@ -9,7 +10,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import org.bouncycastle.pqc.crypto.xwing.XWingPrivateKeyParameters
+import java.security.MessageDigest
+import java.util.Base64
 
 /** In-memory IdentityStore — no Keystore/file I/O needed for these tests. */
 private class InMemoryIdentityStore : IdentityStore {
@@ -98,6 +101,26 @@ class IdentityServiceVerifyTest {
     // -------------------------------------------------------------------------
 
     @Test
+    fun `signing the same message twice gives two signatures, and both verify`() {
+        val alice = newIdentity()
+        val message = "hello deposplit".encodeToByteArray()
+        val first = alice.sign(message)
+        val second = alice.sign(message)
+        assertFalse(first.contentEquals(second))
+        assertTrue(alice.verify(message, first, alice.verifyKey()!!))
+        assertTrue(alice.verify(message, second, alice.verifyKey()!!))
+    }
+
+    @Test
+    fun `a generated identity has the current suite's key lengths, and private keys that are 32-byte seeds`() {
+        val material = newIdentity().generateNewKeyPair()
+        assertEquals(CipherSuite.current.verifyKeyLength, material.verifyKey.size)
+        assertEquals(CipherSuite.current.encKeyLength, material.encKey.size)
+        assertEquals(32, material.signKey.size)
+        assertEquals(32, material.decKey.size)
+    }
+
+    @Test
     fun `generateNewKeyPair does not touch storage`() {
         val alice = newIdentity()
         val originalVerifyKey = alice.verifyKey()!!
@@ -181,8 +204,8 @@ class IdentityServiceVerifyTest {
         val first = alice.encrypt(plaintext, bob.encKey()!!)
         val second = alice.encrypt(plaintext, bob.encKey()!!)
 
-        assertEquals(1 + 32 + plaintext.size + 16, first.size)
-        assertFalse(first.copyOfRange(1, 33).contentEquals(second.copyOfRange(1, 33)))
+        assertEquals(1 + 1120 + plaintext.size + 16, first.size)
+        assertFalse(first.copyOfRange(1, 1121).contentEquals(second.copyOfRange(1, 1121)))
     }
 
     @Test
@@ -244,6 +267,14 @@ class IdentityServiceVerifyTest {
     }
 
     @Test
+    fun `decrypt throws UnsupportedTransportSuiteException for a box of the retired X25519 construction`() {
+        val bob = newIdentity()
+        val retired = byteArrayOf(2) + ByteArray(32 + 4 + 16) { 0x01 }
+
+        assertFailsWith<UnsupportedTransportSuiteException> { bob.decrypt(retired) }
+    }
+
+    @Test
     fun `decrypt throws UnsupportedTransportSuiteException for empty ciphertext`() {
         val alice = newIdentity()
         val bob = newIdentity()
@@ -297,20 +328,58 @@ class IdentityServiceVerifyTest {
         assertEquals("passport", alice.openLabel(sealedToAlicesOldKey))
     }
 
-    // Cross-platform box vectors — the same four boxes, sealed once by CryptoKit and once by
-    // BouncyCastle to one fixed recipient key, are opened by iOS, Android and phon alike. HPKE draws
-    // a fresh ephemeral key per box, so a box cannot be reproduced byte for byte; what each platform
-    // proves is that it opens what the other library sealed. Identical fixtures are checked into
-    // iOS's IdentityServiceVerifyTests.swift and phon's IdentityServiceVerifyTests.scala.
+    // Cross-platform box vectors — the same two boxes, sealed once by BouncyCastle to one fixed
+    // recipient key, are opened by iOS, Android and phon alike. HPKE encapsulates afresh for every
+    // box, so a box cannot be reproduced byte for byte; what each platform proves is that it opens
+    // what was sealed elsewhere, which on iOS means by the other library. Identical fixtures are
+    // checked into iOS's IdentityServiceVerifyTests.swift and phon's IdentityServiceVerifyTests.scala.
 
     private val vectorRecipientDecKey = ByteArray(32) { (0x20 + it).toByte() }
-    private val vectorRecipientEncKey = hex("358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254")
-    private val cryptoKitShareBox = hex("028645dabe9fc9135324fc4b60c60d562a5b91cbba3a4e7767363138c411154465cfaff103793c5427240d1c797a5c7f3019b453158117d32c409c073aa86d828ce754b2")
-    private val cryptoKitLabelBox = hex("02182112460138f7f6314a553918a4f46d85148ccd8a7ab322c0cb2eb34ac97f528f0673b03dac84898ee14fbc6cff3c2318acb1fe4ef3d036a797f294ce8cef4274")
-    private val bouncyCastleShareBox = hex("02b09f312abb31cbf78fc7c41f3912006d25d966d2be78a376bd388cdd30e685446a75dadf1450dade7e955dd6879fa1e9fd1aa7e62e721912fa5bcec7854e7397b80767")
-    private val bouncyCastleLabelBox = hex("02e859635cccd28e42b3f26bfacdf98db69242fd81c5faa67dec62de46714b270f48bdce7f66c707226e73396b84cb1d9fa4e5b9cf7b008df9fed2163a14f8be83fc")
+    private val vectorRecipientEncKey = XWingPrivateKeyParameters(vectorRecipientDecKey).publicKeyParameters.encoded
+    private val vectorRecipientEncKeySha256 = "a1f324bc0701f1234fbba7b11901023b3644f3bb8c6eb4ee4368d7e859eb6228"
+    private val bouncyCastleShareBox = base64(
+        """
+        A7HyZ+5ylSC5TW9t0y4FqHZcAdHe7+b8w09Mkm9GhzBgRa7dzRHubp6mel1TSMmuXvFlM98lbHjCUyuZCwfM+w5YXWfZbAPdwVfI
+        +fs+ffCMU6TIak12f4qkXlzc8VwKg2XOhRkqQ254GFr6/zByeVi+yhpgPIQNHmk0tdCqrBOHyTVhLNsZF6a5mghJJHLuGDljoQmv
+        rxvUETR9Qil+PuCHnRPYQJC8vpfLo4+9QmdVYSSm90nAM+6f//szQZ1cMKMImCSLPjFtRrykugHFUmYuosBrNUaGHXC2V0biki8i
+        ZfuWJUfYzHbcnglWO/o7Jyij5V+C+V2GPAKjqYDNT764K3s5d8hWFJ3lICtp/2rZ8k/QYbZPjmJcQKhHTbziscVXUmpnQX/3z/xM
+        N8Jmv2M4TjT8hrqjjo0LhuxWyHCDLydin1clUz/m5ePhkk1Am/qA43wdvlpRJFmjL5u9paIPNuTd+u+2a/Cl/gy7PohTJlPbSX3E
+        /FG1RhN/vsHSGwfK17OZOh1MvniZFNKY7NGhP58Z5kxd0C6v3Ofe7mOG3xhBqQG/OpP/v+hftI7JxIn9CetGm+viYCmC0vmzV+dr
+        ftxtB1K68yAZVx6yR4ifr9CL2vvJ4QQFtIp7Z97jJf4+7nmSLgqY5y0+IqFNh7XgffkGG5IQBUrhiNk3fps29BJLI3BmriPKr56b
+        /K6pnpYBm4eeJ/cCXkazGt6Ou7gcCJCDkM/R2fmOZ2vx7YHuxnrTCAZWxaymRnZ1uHnB4SJEtkfXw17Gjkyw1eUHPe6C7wZxGiU7
+        eqO6QR8INcUzN46IR1B+xpZ79Rq+pK7jJS2inY1zPOq8eaT54ZLT8rYEJDae6/GiK74uhDIW0zwUjZwzaRHQQWYLHloIL5dQRUf3
+        sCA+8LGUCPerR3z8QjsmFxKax76ZKgnjay1O5SC/b2Uacieyin6dCp201gaeFoebfmM5R5uIwALEGP+Yn0MnuQULO9dWzEibZe0D
+        v8s7yp4xOXp+nfHQUlMlCm8uOmUL3rOcWglnwe1lELxJtPt0A/VVnUXU6+F8gLNUaeqRlxX8ckCroCOP0e+LhI16ZEMDSSyMn5sF
+        doMq8JfCuwsMSEYUMaX5siUDeaDzYUBqSHiUuYlMKXrovGsWLu+oZeE3+p2/PzIgVjU4X/aAMihQQZUKAk6eNbK8UvYPctT8HZXW
+        lZP3yR4AmRvHXKCfOs7LCo/Mm7lh7eJpuSgZk15sFNwg5fq4bRITUe3wsSJOK83lIL7KwpS8asf0BV7msp/GlGvc3Ahx2NnMe5bm
+        4bryni1GVeZnoQ+ZfXmvR3DScc8A2yJZ83wTqsIwwU5Mf6afxFVCeOD/ar35r7qsAHedeP6MQoEDwABJ+oDEr+Hc9PSdpDZH2nH3
+        bz3z/jwhpcX/4LWl2RpU83wQ+nM6K383rMC8hmMv026iWISbNuK3CjIYv23tqVBZpxSfxoctF3wRljcQnHj1evprYGDX7h+AU4cQ
+        YkI5u85smPVI4bCwYR6TSceU4Dc0Vl4bGqxLVkHJVQ==
+        """
+    )
+    private val bouncyCastleLabelBox = base64(
+        """
+        AzM7wvqKccyScSWF9WYO3G4AWBD46lYQfEmp2Ijq49eUUhkRKiT30L2wMJJ2OjtGfuJ5tOFRyydveubk0Es08KXr5gKuvIQoa9JQ
+        As4cDQwlfUXiwX8aO2Esd6FrDhStwQsBzwsXiRIOwSLSwf0XqNElt7rZMaZFF7VqsWk7MFnAWXdcnjR+gV0Lo4r89JVlYhURkXqM
+        Q7W9p4Jki6a4N3MRlZ6N+3SWWuF5oXRohe/4UaHdBMwI3EBJbkaAZ5eCskYxf08JchBGAj1xQN3JOS8KJ5eWy/Xohy8egzDMqNCL
+        jOgW+XVIqf68DFQOQEo5lokL74trnYxvJWvwiTiA/MyDIuUpNPme8OZr+iC76nu9yXyD5TW8N3djMzV2LwuN+qsYHBAwznOOWLJc
+        Pzn9LbS+/RyURYCSe5wByfzSyV+hvIjfX2DW2IQ7R6nhv4WKKDn0CKfIDFA8odNVElKP74FmaG9GvNlQLDLtNhdmD/JkNie4pxo4
+        IffCZW04dfmAPp9lQa0MKiUlwdedxyQrhgiTRwSeOdudOOvX5EUvT1ID01jnNp0eqkBazRbravyJ+D8rc82i/SedQp8B/qVdWYgq
+        mPkQ00nPffDgkqa69StCx01OR1oIBaHjzFM8/liqmO5+XI9nnPif+qDbkl2+QqF26TwoOxeWp16dEEbS2CIbSW8rooUZHpYDR2XB
+        uQurOMLDXycyOGjCr0mc7hUDWMjiI2LBpOYauZ29D/hzE2UJAwVWRUUX12chByq6L5U+4ne93YRuqnEingNGXxogc8ffU1ZkvoIH
+        dZ888nDx7Q4MYxrovVksspBDBhr15N82cLqiuqV7udorEE8EIPphjq4FZQaNXlXsngoF52Ex2fEb98jBmHPnMuFgmuB6eC1RoVBP
+        CLK5/RoMc9HUIEZp1bWXsBshqCaTveDNrDP0cQLXEyKbCWICe++msp46a/XpDlJcgLVS6tpq/2oFx3VVObzXAu9eAWzsMJzN7+Fn
+        RYmDngOXYZp7dhbiJNA45ApYz1dc97R0lY9MwiKu2JYFsBkks3njt7BFk9BeMgz8ACJE7g685jdunAe6KUwuEk7tGNZFPNWrlmyv
+        fP3zAPA/DE79e7agFaO1hZGEyKIxBYwBYSgfabLSTvEYnqmS8aqYBQns/GA7IQqJEqgrfMgjGsYhNCHDppiNwGPuHaVC8H9ZwEY9
+        z748uAkm/PbeuPon4sR+X81yhiE7f+NUUyrp5Qt4K2HJYa4Vox76AflQmrtlz4jHmx+K5AM94AFyHl4OPJ1crdQnFnwcQuiH2L4p
+        /RNtjb6LZR/HpzkeSF4WMHGNZcor9DGJTrgei4PTTo+HIaetKxt/j6VatWbI1r5FiGcL7wIi9qRbwC5a22qZfp75EUeOhBcyQ4Ha
+        cEeKNiBfzg3pjjBz20FXIVZGfevrtmDGdypN2qVW0Xdng4p1IacycAmB3aLHC+e9LLrlx/jul3KvOpC19AJkTpZ1+ImCxFLoKOdu
+        5iEe1rzydQtinNW6XM6MgCsp6Ga634W3ZFY2ef4=
+        """
+    )
 
-    private fun hex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+    // The MIME decoder skips the line breaks and the indentation.
+    private fun base64(s: String): ByteArray = Base64.getMimeDecoder().decode(s)
 
     private fun vectorRecipient(): IdentityService {
         val recipient = newIdentity()
@@ -321,15 +390,8 @@ class IdentityServiceVerifyTest {
 
     @Test
     fun `the fixed recipient key derives the fixed public key`() {
-        val derived = X25519PrivateKeyParameters(vectorRecipientDecKey, 0).generatePublicKey().encoded
-        assertTrue(derived.contentEquals(vectorRecipientEncKey))
-    }
-
-    @Test
-    fun `the CryptoKit vector boxes open`() {
-        val recipient = vectorRecipient()
-        assertEquals("a share of a secret", String(recipient.decrypt(cryptoKitShareBox), Charsets.UTF_8))
-        assertEquals("Bitcoin seed \uD83D\uDD11", recipient.openLabel(cryptoKitLabelBox))
+        val digest = MessageDigest.getInstance("SHA-256").digest(vectorRecipientEncKey)
+        assertEquals(vectorRecipientEncKeySha256, digest.joinToString("") { "%02x".format(it) })
     }
 
     @Test

@@ -41,8 +41,8 @@ compileSdk 37, targetSdk 36, minSdk 35.
 ```
 
 `./gradlew test` and `./gradlew :app:lintDebug` are what CI runs. Most coverage is in
-`:hexagon`; `:app` tests cover the two files that are pure Kotlin and hand-write a wire format
-— `CatalogCodec` (catalog backup) and `QrPayload` (contact exchange). The rest of `:app` needs
+`:hexagon`; `:app` tests cover the files that are pure Kotlin and hand-write a wire format
+— `CatalogCodec` (catalog backup), `QrPayload` and `QrFrames` (contact exchange). The rest of `:app` needs
 Context, Compose or a device, and is covered by the [manual end-to-end
 flows](https://github.com/Deposplit/deposplit.com/blob/main/docs/testing.md) instead.
 

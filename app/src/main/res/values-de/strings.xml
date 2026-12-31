@@ -119,8 +119,8 @@
     <string name="add_contact_enc_key_label">Verschlüsselungsschlüssel</string>
     <string name="add_contact_error_required">Pflichtfeld</string>
     <string name="add_contact_error_invalid_base64url">Ungültiges base64url</string>
-    <string name="add_contact_error_verify_key_length">Muss 32 Bytes lang sein (Verifizierungsschlüssel)</string>
-    <string name="add_contact_error_enc_key_length">Muss 32 Bytes lang sein (Verschlüsselungsschlüssel)</string>
+    <string name="add_contact_error_verify_key_length">Nicht die Länge eines Verifizierungsschlüssels</string>
+    <string name="add_contact_error_enc_key_length">Nicht die Länge eines Verschlüsselungsschlüssels</string>
     <string name="add_contact_error_relay">Muss mit http:// oder https:// beginnen</string>
     <string name="add_contact_error_save">Speichern fehlgeschlagen</string>
     <string name="add_contact_relay_label">Abweichendes Relais (optional, BYOR)</string>
@@ -300,6 +300,7 @@
     <!-- QR display -->
     <string name="qr_display_title">Mein QR-Code</string>
     <string name="qr_display_content_description">Mein Deposplit-QR-Code</string>
+    <string name="qr_display_hint">Dieser Code wechselt laufend. Lassen Sie ihn vom anderen Telefon scannen, bis alle Teile gelesen sind.</string>
     <string name="qr_display_error_fallback">QR-Code konnte nicht erstellt werden</string>
 
     <!-- QR scan -->
@@ -307,6 +308,7 @@
     <string name="qr_scan_try_again">Erneut versuchen</string>
     <string name="qr_scan_permission_required">Die Kamerafreigabe wird zum Scannen von QR-Codes benötigt.</string>
     <string name="qr_scan_grant_permission">Freigabe erteilen</string>
+    <string name="qr_scan_progress">%1$d von %2$d Teilen gelesen</string>
     <string name="qr_scan_error_fallback">QR-Code konnte nicht gelesen werden</string>
     <string name="qr_scan_error_relay">Dieser QR-Code nennt ein Relais mit ungültiger Adresse</string>
 

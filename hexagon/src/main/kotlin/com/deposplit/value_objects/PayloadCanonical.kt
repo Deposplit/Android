@@ -15,7 +15,7 @@ import java.util.UUID
  * The transport signature authenticates the HTTP caller for one specific call and is never
  * persisted, so it gives a later reader of a row nothing to re-verify authorship against. These
  * two signatures close that gap, which is what makes BYOR (a relay other than deposplit.com)
- * safe: any holder of the author's Ed25519 public key can independently re-verify who authored a
+ * safe: any holder of the author's public verify key can independently re-verify who authored a
  * row, regardless of which relay served it.
  *
  * `secretCreatedAt` is signed as epoch milliseconds (not the ISO-8601 wire string) and UUIDs are

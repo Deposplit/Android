@@ -50,8 +50,8 @@ private class InMemoryShareMetadataRepositoryForCatalogTest : ShareMetadataRepos
 private fun makeContact(name: String) = Contact(
     id = UUID.randomUUID(),
     pseudonym = name,
-    verifyKey = ByteArray(32) { 0x01 },
-    encKey = ByteArray(32) { 0x02 },
+    verifyKey = ByteArray(1952) { 0x01 },
+    encKey = ByteArray(1216) { 0x02 },
     verificationLevel = VerificationLevel.VERY_HIGH,
     verifiedAt = Instant.now(),
     addedAt = Instant.now(),

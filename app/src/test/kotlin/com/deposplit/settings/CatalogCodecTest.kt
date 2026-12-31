@@ -335,7 +335,7 @@ private val SHARED_FIXTURE = """
       "verifiedAt": "2026-10-29T07:27:35.457Z",
       "addedAt": "2026-10-28T19:32:50.123Z",
       "relayBaseUrl": "https://relay.example.org",
-      "cipherSuite": "ed25519+x25519-v1",
+      "cipherSuite": "mldsa65+xwing-v1",
       "nickname": "Bobby",
       "revokedVerifyKeys": ["_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pw"],
       "keyChangedAt": "2026-10-29T08:00:00.001Z",

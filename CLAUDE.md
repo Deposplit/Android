@@ -8,9 +8,9 @@ design is documented in the hub repository.
 Deposplit splits a secret into *n* shares using Shamir's Secret Sharing, gives each to a
 contact, and reconstructs it from any *k*. Fewer than *k* shares reveal nothing.
 
-Identity is a keypair, not an account: an Ed25519 pair for authenticating to the relay and
-an X25519 pair for encryption, both generated at first launch. Contacts exchange public keys
-out of band — a QR code in person — never through a server. The relay stores and forwards
+Identity is a keypair, not an account: an ML-DSA-65 pair for authenticating to the relay and
+an X-Wing pair for encryption, both post-quantum and generated at first launch. Contacts
+exchange public keys out of band — a QR code in person — never through a server. The relay stores and forwards
 opaque ciphertext and cannot decrypt anything or learn who anybody is. Holders decrypt their
 share at pickup and keep the **plaintext** locally, re-encrypting fresh to the requester's
 *current* key at retrieval; that is what lets social recovery work after key loss. Retrieval
@@ -164,14 +164,18 @@ in the lint gate to keep dead ones from accumulating again.
 - **Held shares live in `filesDir/shares.json`**, keyed by share id, with the share itself as
   standard base64. The sender is referenced by `contactId` — a stable local UUID — and never
   by key, so a record survives the sender rotating their keys.
-- **Every box is BouncyCastle's `HPKE`**, base mode with `kem_X25519_SHA256`, `kdf_HKDF_SHA256`
-  and `aead_CHACHA20_POLY1305`: sealed under a fresh ephemeral key that is discarded afterwards, so
+- **Every box is BouncyCastle's `HPKE`**, base mode with `kem_X_WING`, `kdf_HKDF_SHA256`
+  and `aead_CHACHA20_POLY1305`: sealed with a fresh encapsulation that the sender cannot undo, so
   only the recipient opens it — never the device that sealed it. The `info` is `deposplit-share`
   for shares and `deposplit-label` for labels, so a label box and a share box never share a key.
   Opening needs only this device's own decKey.
-- **Box wire format is `suiteTag(1) || enc(32) || ciphertext+tag`** — the suite tag (`2`), then the
+- **Box wire format is `suiteTag(1) || enc(1120) || ciphertext+tag`** — the suite tag (`3`), then the
   encapsulated key `seal` returns second, then the ciphertext it returns first. The leading tag is
   easy to forget when hand-checking bytes.
+- **`signKey` and `decKey` are 32-byte seeds**, which BouncyCastle expands on use. Signing is hedged,
+  through `ParametersWithRandom`, so two signatures over the same bytes differ.
+- **My QR code is a loop of codes**, split and put back together by `ui/qr/QrFrames.kt`. iOS and phon
+  split a payload into the very same frames, and a shared vector in the three suites holds them to it.
 - **Catalog backup uses the Storage Access Framework** — `CreateDocument` to export,
   `OpenDocument` to import.
 - **All UI is Jetpack Compose.** No XML layouts.
@@ -247,7 +251,7 @@ iOS therefore has no counterpart to this flag and does not need one.
 ## Build and test
 
 ```bash
-./gradlew test                    # JVM unit tests (221 in :hexagon, 27 in :app) — what CI runs
+./gradlew test                    # JVM unit tests (224 in :hexagon, 33 in :app) — what CI runs
 ./gradlew :app:lintDebug          # the four gated lint checks — also what CI runs
 ./gradlew :hexagon:test           # domain only
 ./gradlew :hexagon:test --tests "com.deposplit.shamir.ShamirTest"
@@ -259,8 +263,8 @@ iOS therefore has no counterpart to this flag and does not need one.
 instead — `kotlin("test")` is unavailable there, because `:app` deliberately does not apply
 the Kotlin plugin (see the AGP 9 note above).
 
-`:app` tests cover the two files that are pure Kotlin and hand-write a wire format:
-`CatalogCodec` and `QrPayload`. Everything else in `:app` needs Context, Compose or a device
+`:app` tests cover the files that are pure Kotlin and hand-write a wire format:
+`CatalogCodec`, `QrPayload` and `QrFrames`. Everything else in `:app` needs Context, Compose or a device
 and is covered by the manual end-to-end flows instead. Deploying to a device needs Android
 Studio or `adb install`.
 

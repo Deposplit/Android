@@ -20,7 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class QrScanViewModel(private val contactManagement: ContactManagement) : ViewModel() {
 
-    data class UiState(@StringRes val error: Int? = null)
+    data class UiState(
+        val progress: QrFrameCollector.Result.Collecting? = null,
+        @StringRes val error: Int? = null,
+    )
 
     sealed interface Effect {
         data object NavigateBack : Effect
@@ -33,12 +36,25 @@ class QrScanViewModel(private val contactManagement: ContactManagement) : ViewMo
     val effects = _effects.receiveAsFlow()
 
     val hasScanned = AtomicBoolean(false)
+    private val collector = QrFrameCollector()
 
     fun onQrDecoded(raw: String) {
+        if (hasScanned.get()) return
+        val json = when (val result = collector.accept(raw)) {
+            is QrFrameCollector.Result.Collecting -> {
+                _uiState.update { it.copy(progress = result) }
+                return
+            }
+            QrFrameCollector.Result.NotAFrame -> {
+                _uiState.update { it.copy(error = R.string.qr_scan_error_fallback) }
+                return
+            }
+            is QrFrameCollector.Result.Complete -> result.payload
+        }
         if (!hasScanned.compareAndSet(false, true)) return
         viewModelScope.launch {
             runCatching {
-                val payload = decodeQrPayload(raw)
+                val payload = decodeQrPayload(json)
                 val decoder = Base64.getUrlDecoder()
                 val verifyKey = decoder.decode(payload.verifyKey)
                 val encKey = decoder.decode(payload.encKey)
@@ -65,7 +81,8 @@ class QrScanViewModel(private val contactManagement: ContactManagement) : ViewMo
     }
 
     fun retry() {
-        _uiState.update { it.copy(error = null) }
+        collector.reset()
+        _uiState.update { it.copy(progress = null, error = null) }
         hasScanned.set(false)
     }
 }

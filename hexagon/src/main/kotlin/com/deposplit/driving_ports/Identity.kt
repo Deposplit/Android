@@ -61,14 +61,14 @@ interface Identity {
     fun sign(message: ByteArray): ByteArray
 
     /**
-     * Verifies an Ed25519 [signature] over [message] against [publicKey] (someone else's, not
+     * Verifies a [signature] over [message] against [publicKey] (someone else's, not
      * this identity's own). Used to independently re-verify the senderSignature/recipientSignature
      * that ride with a ShareRequest row — see [com.deposplit.value_objects.PayloadCanonical].
      */
     fun verify(message: ByteArray, signature: ByteArray, publicKey: ByteArray): Boolean
 
     /**
-     * Generates a fresh Ed25519 + X25519 keypair without touching storage. The caller
+     * Generates a fresh ML-DSA-65 + X-Wing keypair without touching storage. The caller
      * (see [com.deposplit.driving_ports.ShareManagement.regenerateIdentity]) is expected to push
      * a rotation notice signed by the *current* (soon-to-be-old) identity before calling
      * [activateKeyPair], proving continuity of key control to every contact.

@@ -53,8 +53,8 @@ private class FakeIdentityStoreForContactServiceTest(var createdAt: Instant? = n
 private fun makeContact() = Contact(
     id = UUID.randomUUID(),
     pseudonym = "bob",
-    verifyKey = ByteArray(32) { 0x01 },
-    encKey = ByteArray(32) { 0x02 },
+    verifyKey = ByteArray(1952) { 0x01 },
+    encKey = ByteArray(1216) { 0x02 },
     verificationLevel = VerificationLevel.VERY_HIGH,
     verifiedAt = Instant.EPOCH,
     addedAt = Instant.EPOCH,
@@ -70,16 +70,16 @@ class ContactServiceTest {
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
         val original = makeContact()
         repo.save(original)
-        val newEd = ByteArray(32) { 0x03 }
-        val newX = ByteArray(32) { 0x04 }
+        val newVerifyKey = ByteArray(1952) { 0x03 }
+        val newEncKey = ByteArray(1216) { 0x04 }
 
-        svc.updateContact(original.id, verifyKey = newEd, encKey = newX, verificationLevel = VerificationLevel.LOW)
+        svc.updateContact(original.id, verifyKey = newVerifyKey, encKey = newEncKey, verificationLevel = VerificationLevel.LOW)
 
         val updated = repo.getById(original.id)!!
         assertEquals(original.id, updated.id)
         assertEquals(original.pseudonym, updated.pseudonym)
-        assertTrue(updated.verifyKey.contentEquals(newEd))
-        assertTrue(updated.encKey.contentEquals(newX))
+        assertTrue(updated.verifyKey.contentEquals(newVerifyKey))
+        assertTrue(updated.encKey.contentEquals(newEncKey))
         assertEquals(VerificationLevel.LOW, updated.verificationLevel)
     }
 
@@ -91,7 +91,7 @@ class ContactServiceTest {
         repo.save(original)
 
         assertFailsWith<IllegalArgumentException> {
-            svc.updateContact(original.id, verifyKey = ByteArray(32) { 0x03 })
+            svc.updateContact(original.id, verifyKey = ByteArray(1952) { 0x03 })
         }
     }
 
@@ -132,7 +132,7 @@ class ContactServiceTest {
         svc.updateContact(original.id, verificationLevel = VerificationLevel.HIGH)
         assertEquals(null, repo.getById(original.id)!!.keyChangedAt)
 
-        svc.updateContact(original.id, verifyKey = ByteArray(32) { 0x05 }, verificationLevel = VerificationLevel.LOW)
+        svc.updateContact(original.id, verifyKey = ByteArray(1952) { 0x05 }, verificationLevel = VerificationLevel.LOW)
         assertTrue(repo.getById(original.id)!!.keyChangedAt != null)
     }
 
@@ -168,7 +168,7 @@ class ContactServiceTest {
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
         val original = makeContact()
         repo.save(original)
-        val oldKey = ByteArray(32) { 0x07 }
+        val oldKey = ByteArray(1952) { 0x07 }
 
         svc.markKeyCompromised(original.id, verifyKey = oldKey)
 
@@ -185,7 +185,7 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addFromQr("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, CipherSuite.current, VerificationLevel.VERY_HIGH)
+        svc.addFromQr("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, CipherSuite.current, VerificationLevel.VERY_HIGH)
 
         assertEquals(CipherSuite.current, repo.getAll().single().cipherSuite)
     }
@@ -195,7 +195,7 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addManually("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, VerificationLevel.LOW)
+        svc.addManually("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, VerificationLevel.LOW)
 
         assertEquals(CipherSuite.current, repo.getAll().single().cipherSuite)
     }
@@ -206,7 +206,7 @@ class ContactServiceTest {
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
         assertFailsWith<IllegalArgumentException> {
-            svc.addFromQr("bob", ByteArray(16) { 0x01 }, ByteArray(32) { 0x02 }, CipherSuite.current, VerificationLevel.VERY_HIGH)
+            svc.addFromQr("bob", ByteArray(16) { 0x01 }, ByteArray(1216) { 0x02 }, CipherSuite.current, VerificationLevel.VERY_HIGH)
         }
     }
 
@@ -302,8 +302,8 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addManually("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, VerificationLevel.LOW, nickname = "  Bobby  ")
-        svc.addFromQr("carol", ByteArray(32) { 0x03 }, ByteArray(32) { 0x04 }, CipherSuite.current, VerificationLevel.VERY_HIGH, nickname = "   ")
+        svc.addManually("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, VerificationLevel.LOW, nickname = "  Bobby  ")
+        svc.addFromQr("carol", ByteArray(1952) { 0x03 }, ByteArray(1216) { 0x04 }, CipherSuite.current, VerificationLevel.VERY_HIGH, nickname = "   ")
 
         val contacts = repo.getAll()
         assertEquals("Bobby", contacts.single { it.pseudonym == "bob" }.nickname)
@@ -315,7 +315,7 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addManually("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, VerificationLevel.LOW)
+        svc.addManually("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, VerificationLevel.LOW)
 
         assertEquals(null, repo.getAll().single().nickname)
     }
@@ -332,7 +332,7 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addManually("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, VerificationLevel.LOW, relayBaseUrl = "https://relay.example")
+        svc.addManually("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, VerificationLevel.LOW, relayBaseUrl = "https://relay.example")
 
         assertEquals("https://relay.example", repo.getAll().single().relayBaseUrl)
     }
@@ -347,7 +347,7 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addFromQr("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, CipherSuite.current, VerificationLevel.VERY_HIGH, relayBaseUrl = "https://relay.example")
+        svc.addFromQr("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, CipherSuite.current, VerificationLevel.VERY_HIGH, relayBaseUrl = "https://relay.example")
 
         assertEquals("https://relay.example", repo.getAll().single().relayBaseUrl)
     }
@@ -362,10 +362,10 @@ class ContactServiceTest {
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
         assertFailsWith<IllegalArgumentException> {
-            svc.addManually("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, VerificationLevel.LOW, relayBaseUrl = "172.22.114.13:9000")
+            svc.addManually("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, VerificationLevel.LOW, relayBaseUrl = "172.22.114.13:9000")
         }
         assertFailsWith<IllegalArgumentException> {
-            svc.addFromQr("carol", ByteArray(32) { 0x03 }, ByteArray(32) { 0x04 }, CipherSuite.current, VerificationLevel.VERY_HIGH, relayBaseUrl = "file:///etc/hosts")
+            svc.addFromQr("carol", ByteArray(1952) { 0x03 }, ByteArray(1216) { 0x04 }, CipherSuite.current, VerificationLevel.VERY_HIGH, relayBaseUrl = "file:///etc/hosts")
         }
         assertTrue(repo.getAll().isEmpty())
     }
@@ -375,8 +375,8 @@ class ContactServiceTest {
         val repo = InMemoryContactRepositoryForContactServiceTest()
         val svc = ContactService(repo, FakeIdentityStoreForContactServiceTest(), InMemoryContactRelinkRepositoryForContactServiceTest())
 
-        svc.addManually("bob", ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, VerificationLevel.LOW, relayBaseUrl = " https://relay.example/ ")
-        svc.addFromQr("carol", ByteArray(32) { 0x03 }, ByteArray(32) { 0x04 }, CipherSuite.current, VerificationLevel.VERY_HIGH, relayBaseUrl = "http://172.22.114.13:9000/")
+        svc.addManually("bob", ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, VerificationLevel.LOW, relayBaseUrl = " https://relay.example/ ")
+        svc.addFromQr("carol", ByteArray(1952) { 0x03 }, ByteArray(1216) { 0x04 }, CipherSuite.current, VerificationLevel.VERY_HIGH, relayBaseUrl = "http://172.22.114.13:9000/")
 
         assertEquals(listOf("https://relay.example", "http://172.22.114.13:9000"), repo.getAll().map { it.relayBaseUrl })
     }

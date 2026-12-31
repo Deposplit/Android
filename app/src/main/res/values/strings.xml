@@ -119,8 +119,8 @@
     <string name="add_contact_enc_key_label">Encryption key</string>
     <string name="add_contact_error_required">Required</string>
     <string name="add_contact_error_invalid_base64url">Invalid base64url</string>
-    <string name="add_contact_error_verify_key_length">Must be 32 bytes (verification key)</string>
-    <string name="add_contact_error_enc_key_length">Must be 32 bytes (encryption key)</string>
+    <string name="add_contact_error_verify_key_length">Not the length of a verification key</string>
+    <string name="add_contact_error_enc_key_length">Not the length of an encryption key</string>
     <string name="add_contact_error_relay">Must start with http:// or https://</string>
     <string name="add_contact_error_save">Failed to save</string>
     <string name="add_contact_relay_label">Relay override (optional, BYOR)</string>
@@ -300,6 +300,7 @@
     <!-- QR display -->
     <string name="qr_display_title">My QR Code</string>
     <string name="qr_display_content_description">My Deposplit QR code</string>
+    <string name="qr_display_hint">This code keeps changing. Let the other phone scan it until every part is read.</string>
     <string name="qr_display_error_fallback">Failed to generate QR code</string>
 
     <!-- QR scan -->
@@ -307,6 +308,7 @@
     <string name="qr_scan_try_again">Try Again</string>
     <string name="qr_scan_permission_required">Camera permission is required to scan QR codes.</string>
     <string name="qr_scan_grant_permission">Grant Permission</string>
+    <string name="qr_scan_progress">%1$d of %2$d parts read</string>
     <string name="qr_scan_error_fallback">Failed to read QR code</string>
     <string name="qr_scan_error_relay">This QR code names a relay whose address is not valid</string>
 

@@ -92,7 +92,7 @@ interface ShareRelay {
     /**
      * Pushes (upserts) a signed heartbeat for one owner, replacing any unread heartbeat this
      * device sent to that owner. [signature] must verify against the caller's own current
-     * Ed25519 key (the relay's `holderKey`) over
+     * verify key (the relay's `holderKey`) over
      * [com.deposplit.value_objects.PayloadCanonical.forHeartbeat], [emittedAt] included.
      */
     fun pushHeartbeat(ownerKey: ByteArray, secretIds: List<UUID>, optedOut: Boolean, emittedAt: Instant, signature: ByteArray)

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.deposplit.R
 import com.deposplit.driving_ports.ContactManagement
+import com.deposplit.value_objects.CipherSuite
 import com.deposplit.value_objects.RelayBaseUrl
 import com.deposplit.value_objects.VerificationLevel
 import kotlinx.coroutines.Dispatchers
@@ -68,13 +69,13 @@ class AddContactViewModel(
         val verifyKeyError = when {
             state.verifyKey.isBlank() -> R.string.add_contact_error_required
             verifyKeyBytes == null -> R.string.add_contact_error_invalid_base64url
-            verifyKeyBytes.size != 32 -> R.string.add_contact_error_verify_key_length
+            verifyKeyBytes.size != CipherSuite.current.verifyKeyLength -> R.string.add_contact_error_verify_key_length
             else -> null
         }
         val encKeyError = when {
             state.encKey.isBlank() -> R.string.add_contact_error_required
             encKeyBytes == null -> R.string.add_contact_error_invalid_base64url
-            encKeyBytes.size != 32 -> R.string.add_contact_error_enc_key_length
+            encKeyBytes.size != CipherSuite.current.encKeyLength -> R.string.add_contact_error_enc_key_length
             else -> null
         }
         val relayBaseUrlError =

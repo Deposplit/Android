@@ -57,11 +57,12 @@ import com.deposplit.value_objects.ShareRequestState
 import com.deposplit.value_objects.ShareTransactionType
 import com.deposplit.value_objects.SignatureVerificationException
 import com.deposplit.value_objects.VerificationLevel
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator
+import org.bouncycastle.crypto.params.MLDSAKeyGenerationParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.MLDSASigner
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
@@ -79,20 +80,20 @@ import kotlin.test.assertTrue
  */
 private class TestKeyPair(val publicKey: ByteArray, private val privateKey: ByteArray) {
     fun sign(bytes: ByteArray): ByteArray {
-        val signer = Ed25519Signer()
-        signer.init(true, Ed25519PrivateKeyParameters(privateKey, 0))
+        val signer = MLDSASigner()
+        signer.init(true, MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, privateKey))
         signer.update(bytes, 0, bytes.size)
         return signer.generateSignature()
     }
 
     companion object {
         fun generate(): TestKeyPair {
-            val gen = Ed25519KeyPairGenerator()
-            gen.init(Ed25519KeyGenerationParameters(SecureRandom()))
+            val gen = MLDSAKeyPairGenerator()
+            gen.init(MLDSAKeyGenerationParameters(SecureRandom(), MLDSAParameters.ml_dsa_65))
             val pair = gen.generateKeyPair()
             return TestKeyPair(
-                (pair.public as Ed25519PublicKeyParameters).encoded,
-                (pair.private as Ed25519PrivateKeyParameters).encoded,
+                (pair.public as MLDSAPublicKeyParameters).encoded,
+                (pair.private as MLDSAPrivateKeyParameters).seed,
             )
         }
     }
@@ -370,7 +371,7 @@ class ShareServiceTest {
         id = UUID.randomUUID(),
         pseudonym = "alice",
         verifyKey = aliceKeys.publicKey,
-        encKey = ByteArray(32) { 0x01 },
+        encKey = ByteArray(1216) { 0x01 },
         verificationLevel = VerificationLevel.VERY_HIGH,
         verifiedAt = null,
         addedAt = Instant.now(),
@@ -1172,8 +1173,8 @@ class ShareServiceTest {
      */
     private fun signedRotation(
         oldVerifyKey: ByteArray, recipientKey: ByteArray, signer: TestKeyPair,
-        newVerifyKey: ByteArray = ByteArray(32) { 0x0a },
-        newEncKey: ByteArray = ByteArray(32) { 0x0b },
+        newVerifyKey: ByteArray = ByteArray(1952) { 0x0a },
+        newEncKey: ByteArray = ByteArray(1216) { 0x0b },
         newCipherSuite: CipherSuite = CipherSuite.current,
     ): KeyRotation {
         val canon = PayloadCanonical.forRotation(recipientKey, newVerifyKey, newEncKey, newCipherSuite)
@@ -1185,18 +1186,18 @@ class ShareServiceTest {
     fun `pushRotation signs with the current identity and pushes to the contact's relay`() {
         val relay = FakeShareRelay()
         val (svc, bob, _, _, _, _, _) = newService(relay)
-        val newEd = ByteArray(32) { 0x08 }
-        val newX = ByteArray(32) { 0x09 }
+        val newVerifyKey = ByteArray(1952) { 0x08 }
+        val newEncKey = ByteArray(1216) { 0x09 }
 
-        svc.pushRotation(aliceContact.id, newEd, newX, CipherSuite.current)
+        svc.pushRotation(aliceContact.id, newVerifyKey, newEncKey, CipherSuite.current)
 
         assertEquals(1, relay.pushedRotations.size)
         val pushed = relay.pushedRotations.first()
         assertTrue(pushed.recipientKey.contentEquals(aliceContact.verifyKey))
-        assertTrue(pushed.newVerifyKey.contentEquals(newEd))
-        assertTrue(pushed.newEncKey.contentEquals(newX))
+        assertTrue(pushed.newVerifyKey.contentEquals(newVerifyKey))
+        assertTrue(pushed.newEncKey.contentEquals(newEncKey))
         assertEquals(CipherSuite.current, pushed.newCipherSuite)
-        val canon = PayloadCanonical.forRotation(aliceContact.verifyKey, newEd, newX, CipherSuite.current)
+        val canon = PayloadCanonical.forRotation(aliceContact.verifyKey, newVerifyKey, newEncKey, CipherSuite.current)
         assertTrue(bob.verify(canon, pushed.signature, bob.verifyKey()!!))
     }
 
@@ -1206,7 +1207,7 @@ class ShareServiceTest {
         val (svc, _, _, _, _, _, _) = newService(relay)
 
         assertFailsWith<IllegalStateException> {
-            svc.pushRotation(UUID.randomUUID(), ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 }, CipherSuite.current)
+            svc.pushRotation(UUID.randomUUID(), ByteArray(1952) { 0x01 }, ByteArray(1216) { 0x02 }, CipherSuite.current)
         }
     }
 
@@ -1215,17 +1216,17 @@ class ShareServiceTest {
         val relay = FakeShareRelay()
         // aliceContact starts at VERY_HIGH.
         val (svc, bob, _, contactRepo, _, _, _) = newService(relay)
-        val newEd = ByteArray(32) { 0x0c }
-        val newX = ByteArray(32) { 0x0d }
-        val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey()!!, aliceKeys, newEd, newX)
+        val newVerifyKey = ByteArray(1952) { 0x0c }
+        val newEncKey = ByteArray(1216) { 0x0d }
+        val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey()!!, aliceKeys, newVerifyKey, newEncKey)
         relay.rotationsToReturn = listOf(notice)
 
         svc.syncInbox()
 
         val updated = contactRepo.getById(aliceContact.id)
         assertEquals(aliceContact.id, updated?.id) // updated in place, contactId preserved
-        assertTrue(updated!!.verifyKey.contentEquals(newEd))
-        assertTrue(updated.encKey.contentEquals(newX))
+        assertTrue(updated!!.verifyKey.contentEquals(newVerifyKey))
+        assertTrue(updated.encKey.contentEquals(newEncKey))
         assertEquals(VerificationLevel.LOW, updated.verificationLevel)
         // The notice's cipherSuite is threaded through to the updated contact record.
         assertEquals(notice.newCipherSuite, updated.cipherSuite)
@@ -1355,7 +1356,7 @@ class ShareServiceTest {
      */
     private fun bareDepositRow(id: UUID, secretId: UUID, recipientKey: ByteArray, state: ShareRequestState): ShareRequest =
         ShareRequest(
-            id = id, secretId = secretId, senderKey = ByteArray(32) { 0x05 }, recipientKey = recipientKey,
+            id = id, secretId = secretId, senderKey = ByteArray(1952) { 0x05 }, recipientKey = recipientKey,
             sealedLabel = "test secret".toByteArray(Charsets.UTF_8), secretCreatedAt = Instant.now(), transactionType = ShareTransactionType.DEPOSIT,
             state = state, requestedAt = Instant.now(),
             respondedAt = if (state == ShareRequestState.PENDING) null else Instant.now(),
@@ -1477,9 +1478,9 @@ class ShareServiceTest {
         val relay = FakeShareRelay()
         val revokedAliceContact = aliceContact.copy(revokedVerifyKeys = listOf(aliceKeys.publicKey))
         val (svc, bob, _, contactRepo, _, conflictRepo, _) = newService(relay, contacts = listOf(revokedAliceContact))
-        val newEd = ByteArray(32) { 0x0e }
-        val newX = ByteArray(32) { 0x0f }
-        val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey()!!, aliceKeys, newEd, newX)
+        val newVerifyKey = ByteArray(1952) { 0x0e }
+        val newEncKey = ByteArray(1216) { 0x0f }
+        val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey()!!, aliceKeys, newVerifyKey, newEncKey)
         relay.rotationsToReturn = listOf(notice)
 
         svc.syncInbox()
@@ -1492,8 +1493,8 @@ class ShareServiceTest {
         val conflicts = conflictRepo.getAll()
         assertEquals(1, conflicts.size)
         assertEquals(revokedAliceContact.id, conflicts.first().contactId)
-        assertTrue(conflicts.first().newVerifyKey.contentEquals(newEd))
-        assertTrue(conflicts.first().newEncKey.contentEquals(newX))
+        assertTrue(conflicts.first().newVerifyKey.contentEquals(newVerifyKey))
+        assertTrue(conflicts.first().newEncKey.contentEquals(newEncKey))
         // The relay notice is consumed either way — the local KeyConflict record is now the
         // durable copy.
         assertEquals(listOf(notice.id), relay.deletedRotationIds)
@@ -1503,15 +1504,15 @@ class ShareServiceTest {
     fun `syncInbox still auto-accepts a non-revoked rotation`() {
         val relay = FakeShareRelay()
         // Some unrelated historical key, not the one this notice claims continuity from.
-        val contactWithUnrelatedRevocation = aliceContact.copy(revokedVerifyKeys = listOf(ByteArray(32) { 0x99.toByte() }))
+        val contactWithUnrelatedRevocation = aliceContact.copy(revokedVerifyKeys = listOf(ByteArray(1952) { 0x99.toByte() }))
         val (svc, bob, _, contactRepo, _, conflictRepo, _) = newService(relay, contacts = listOf(contactWithUnrelatedRevocation))
-        val newEd = ByteArray(32) { 0x10 }
-        val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey()!!, aliceKeys, newEd)
+        val newVerifyKey = ByteArray(1952) { 0x10 }
+        val notice = signedRotation(aliceKeys.publicKey, bob.verifyKey()!!, aliceKeys, newVerifyKey)
         relay.rotationsToReturn = listOf(notice)
 
         svc.syncInbox()
 
-        assertTrue(contactRepo.getById(aliceContact.id)!!.verifyKey.contentEquals(newEd))
+        assertTrue(contactRepo.getById(aliceContact.id)!!.verifyKey.contentEquals(newVerifyKey))
         assertTrue(conflictRepo.getAll().isEmpty())
     }
 
@@ -1521,7 +1522,7 @@ class ShareServiceTest {
         val (svc, _, _, _, _, conflictRepo, _) = newService(relay)
         val conflict = KeyConflict(
             id = UUID.randomUUID(), contactId = aliceContact.id, oldVerifyKey = aliceKeys.publicKey,
-            newVerifyKey = ByteArray(32) { 0x01 }, newEncKey = ByteArray(32) { 0x02 }, detectedAt = Instant.now(),
+            newVerifyKey = ByteArray(1952) { 0x01 }, newEncKey = ByteArray(1216) { 0x02 }, detectedAt = Instant.now(),
         )
         conflictRepo.save(conflict)
 
@@ -1918,7 +1919,7 @@ class ShareServiceTest {
         val keys = TestKeyPair.generate()
         val contact = Contact(
             id = UUID.randomUUID(), pseudonym = pseudonym, verifyKey = keys.publicKey,
-            encKey = ByteArray(32) { 0x09 }, verificationLevel = VerificationLevel.VERY_HIGH,
+            encKey = ByteArray(1216) { 0x09 }, verificationLevel = VerificationLevel.VERY_HIGH,
             verifiedAt = null, addedAt = Instant.now(),
         )
         return HolderFixture(keys, contact)
@@ -2239,7 +2240,7 @@ class ShareServiceTest {
         val charlieKeys = TestKeyPair.generate()
         val charlieContact = Contact(
             id = UUID.randomUUID(), pseudonym = "charlie", verifyKey = charlieKeys.publicKey,
-            encKey = ByteArray(32) { 0x02 }, verificationLevel = VerificationLevel.VERY_HIGH,
+            encKey = ByteArray(1216) { 0x02 }, verificationLevel = VerificationLevel.VERY_HIGH,
             verifiedAt = null, addedAt = Instant.now(),
         )
         val (svc, bob, _, _, _, _, _) = newService(relay, listOf(aliceContact, charlieContact))
@@ -2299,7 +2300,7 @@ class ShareServiceTest {
         val identityStore = InMemoryIdentityStoreForShareServiceTest()
         val bobIdentity = IdentityService(identityStore)
         bobIdentity.register("bob")
-        // Alice signs with the fixture keypair but agrees with her real X25519 key — the two
+        // Alice signs with the fixture keypair but agrees with her real encryption key — the two
         // keypairs are independent, exactly as they are in production.
         val alice = aliceContact.copy(encKey = aliceIdentity.encKey()!!)
         val relay = FakeShareRelay()
@@ -2386,7 +2387,7 @@ class ShareServiceTest {
         val charlieKeys = TestKeyPair.generate()
         val charlieContact = Contact(
             id = UUID.randomUUID(), pseudonym = "charlie", verifyKey = charlieKeys.publicKey,
-            encKey = ByteArray(32) { 0x02 }, verificationLevel = VerificationLevel.VERY_HIGH,
+            encKey = ByteArray(1216) { 0x02 }, verificationLevel = VerificationLevel.VERY_HIGH,
             verifiedAt = null, addedAt = Instant.now(), relayBaseUrl = byorUrl,
         )
         val defaultRelay = FakeShareRelay()

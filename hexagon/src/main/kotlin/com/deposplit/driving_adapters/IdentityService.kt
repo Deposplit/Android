@@ -31,16 +31,17 @@ import com.deposplit.value_objects.IdentityStorageUnavailableException
 import com.deposplit.value_objects.KeyPairMaterial
 import com.deposplit.value_objects.TransportSuite
 import com.deposplit.value_objects.UnsupportedTransportSuiteException
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.generators.X25519KeyPairGenerator
+import org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator
 import org.bouncycastle.crypto.hpke.HPKE
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.params.X25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.X25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.params.MLDSAKeyGenerationParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.params.ParametersWithRandom
+import org.bouncycastle.crypto.signers.MLDSASigner
+import org.bouncycastle.pqc.crypto.xwing.XWingKeyGenerationParameters
+import org.bouncycastle.pqc.crypto.xwing.XWingKeyPairGenerator
+import org.bouncycastle.pqc.crypto.xwing.XWingPrivateKeyParameters
 import java.security.SecureRandom
 import java.time.Instant
 
@@ -60,8 +61,8 @@ class IdentityService(private val identityStore: IdentityStore) : Identity, Shar
             // locked from empty, so reading the optional public keys ahead of them would report a
             // merely locked device as KEYS_LOST — and KEYS_LOST is what offers to mint a
             // replacement identity over a working one.
-            val derivedVerifyKey = Ed25519PrivateKeyParameters(identityStore.signKey()).generatePublicKey().encoded
-            val derivedEncKey = X25519PrivateKeyParameters(identityStore.decKey()).generatePublicKey().encoded
+            val derivedVerifyKey = verifyKeyOf(identityStore.signKey())
+            val derivedEncKey = encKeyOf(identityStore.decKey())
             val storedVerifyKey = identityStore.verifyKey()
             val storedEncKey = identityStore.encKey()
             val matches = storedVerifyKey != null && storedEncKey != null &&
@@ -88,19 +89,15 @@ class IdentityService(private val identityStore: IdentityStore) : Identity, Shar
     private fun generateKeyPairMaterial(): KeyPairMaterial {
         val random = SecureRandom()
 
-        val edGen = Ed25519KeyPairGenerator()
-        edGen.init(Ed25519KeyGenerationParameters(random))
-        val edPair = edGen.generateKeyPair()
-        val verifyKey = (edPair.public as Ed25519PublicKeyParameters).encoded
-        val signKey = (edPair.private as Ed25519PrivateKeyParameters).encoded
+        val signingGenerator = MLDSAKeyPairGenerator()
+        signingGenerator.init(MLDSAKeyGenerationParameters(random, MLDSAParameters.ml_dsa_65))
+        val signKey = (signingGenerator.generateKeyPair().private as MLDSAPrivateKeyParameters).seed
 
-        val xGen = X25519KeyPairGenerator()
-        xGen.init(X25519KeyGenerationParameters(random))
-        val xPair = xGen.generateKeyPair()
-        val encKey = (xPair.public as X25519PublicKeyParameters).encoded
-        val decKey = (xPair.private as X25519PrivateKeyParameters).encoded
+        val agreementGenerator = XWingKeyPairGenerator()
+        agreementGenerator.init(XWingKeyGenerationParameters(random))
+        val decKey = (agreementGenerator.generateKeyPair().private as XWingPrivateKeyParameters).seed
 
-        return KeyPairMaterial(verifyKey, signKey, encKey, decKey)
+        return KeyPairMaterial(verifyKeyOf(signKey), signKey, encKeyOf(decKey), decKey)
     }
 
     override fun pseudonym(): String = identityStore.pseudonym()
@@ -111,17 +108,19 @@ class IdentityService(private val identityStore: IdentityStore) : Identity, Shar
 
     override fun encKey(): ByteArray? = identityStore.encKey()
 
+    // Hedged, as FIPS 204 recommends and CryptoKit does: fresh randomness goes into every signature,
+    // which guards against fault attacks that a deterministic signer is open to. Signing the same
+    // bytes twice therefore gives two signatures.
     override fun sign(message: ByteArray): ByteArray {
-        val sk = Ed25519PrivateKeyParameters(identityStore.signKey())
-        val signer = Ed25519Signer()
-        signer.init(true, sk)
+        val signer = MLDSASigner()
+        signer.init(true, ParametersWithRandom(signingKey(identityStore.signKey()), SecureRandom()))
         signer.update(message, 0, message.size)
         return signer.generateSignature()
     }
 
     override fun verify(message: ByteArray, signature: ByteArray, publicKey: ByteArray): Boolean = try {
-        val verifier = Ed25519Signer()
-        verifier.init(false, Ed25519PublicKeyParameters(publicKey, 0))
+        val verifier = MLDSASigner()
+        verifier.init(false, MLDSAPublicKeyParameters(MLDSAParameters.ml_dsa_65, publicKey))
         verifier.update(message, 0, message.size)
         verifier.verifySignature(signature)
     } catch (e: Exception) {
@@ -177,21 +176,30 @@ class IdentityService(private val identityStore: IdentityStore) : Identity, Shar
         val encapsulatedKey = box.copyOfRange(1, 1 + ENCAPSULATED_KEY_BYTES)
         val ciphertext = box.copyOfRange(1 + ENCAPSULATED_KEY_BYTES, box.size)
         val hpke = hpke()
-        val publicKey = X25519PrivateKeyParameters(decKey, 0).generatePublicKey().encoded
-        val recipient = hpke.deserializePrivateKey(decKey, publicKey)
+        val recipient = hpke.deserializePrivateKey(decKey, encKeyOf(decKey))
         return hpke.open(encapsulatedKey, recipient, info, NO_AAD, ciphertext, null, null, null)
     }
 
     companion object {
-        // DHKEM(X25519)'s encapsulated key: the ephemeral public key, 32 bytes.
-        private const val ENCAPSULATED_KEY_BYTES = 32
+        // X-Wing's encapsulated key: an ML-KEM-768 ciphertext of 1,088 bytes, then an ephemeral
+        // X25519 public key of 32.
+        private const val ENCAPSULATED_KEY_BYTES = 1120
         private val NO_AAD = ByteArray(0)
         private val SHARE_INFO = "deposplit-share".toByteArray(Charsets.UTF_8)
 
         // HPKE info of its own, so a sealed label can never be opened as a sealed share.
         private val LABEL_INFO = "deposplit-label".toByteArray(Charsets.UTF_8)
 
+        // Both private keys are kept as the 32-byte seed they were generated from, which is far
+        // smaller than the expanded key and the one form CryptoKit reads too.
+        private fun signingKey(signKey: ByteArray) = MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, signKey)
+
+        private fun verifyKeyOf(signKey: ByteArray): ByteArray = signingKey(signKey).publicKeyParameters.encoded
+
+        private fun encKeyOf(decKey: ByteArray): ByteArray =
+            XWingPrivateKeyParameters(decKey).publicKeyParameters.encoded
+
         private fun hpke() =
-            HPKE(HPKE.mode_base, HPKE.kem_X25519_SHA256, HPKE.kdf_HKDF_SHA256, HPKE.aead_CHACHA20_POLY1305)
+            HPKE(HPKE.mode_base, HPKE.kem_X_WING, HPKE.kdf_HKDF_SHA256, HPKE.aead_CHACHA20_POLY1305)
     }
 }

@@ -140,6 +140,21 @@ fun RelinkContactScreen(contactId: UUID, onNavigateBack: () -> Unit) {
                 }
             }
 
+            uiState.error != null -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(uiState.error!!),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = viewModel::retry) { Text(stringResource(R.string.qr_scan_try_again)) }
+            }
+
             !hasCameraPermission -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -156,7 +171,7 @@ fun RelinkContactScreen(contactId: UUID, onNavigateBack: () -> Unit) {
             else -> Column(modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)) {
-                CameraViewfinder(onQrDecoded = viewModel::onQrDecoded)
+                CameraViewfinder(progress = uiState.progress, onQrDecoded = viewModel::onQrDecoded)
             }
         }
     }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.deposplit.R
 import com.deposplit.driving_ports.ContactManagement
 import com.deposplit.driving_ports.ShareManagement
+import com.deposplit.ui.qr.QrFrameCollector
 import com.deposplit.ui.qr.decodeQrPayload
 import com.deposplit.value_objects.CipherSuite
 import com.deposplit.value_objects.Contact
@@ -39,6 +40,7 @@ class RelinkContactViewModel(
 
     data class UiState(
         val contact: Contact? = null,
+        val progress: QrFrameCollector.Result.Collecting? = null,
         val pendingLevel: VerificationLevel? = null,
         @StringRes val error: Int? = null,
     )
@@ -54,6 +56,7 @@ class RelinkContactViewModel(
     val effects = _effects.receiveAsFlow()
 
     private val hasScanned = AtomicBoolean(false)
+    private val collector = QrFrameCollector()
     private var pendingVerifyKey: ByteArray? = null
     private var pendingEncKey: ByteArray? = null
     private var pendingCipherSuite: CipherSuite? = null
@@ -66,9 +69,21 @@ class RelinkContactViewModel(
     }
 
     fun onQrDecoded(raw: String) {
+        if (hasScanned.get()) return
+        val json = when (val result = collector.accept(raw)) {
+            is QrFrameCollector.Result.Collecting -> {
+                _uiState.update { it.copy(progress = result) }
+                return
+            }
+            QrFrameCollector.Result.NotAFrame -> {
+                _uiState.update { it.copy(error = R.string.qr_scan_error_fallback) }
+                return
+            }
+            is QrFrameCollector.Result.Complete -> result.payload
+        }
         if (!hasScanned.compareAndSet(false, true)) return
         runCatching {
-            val payload = decodeQrPayload(raw)
+            val payload = decodeQrPayload(json)
             val decoder = Base64.getUrlDecoder()
             pendingVerifyKey = decoder.decode(payload.verifyKey)
             pendingEncKey = decoder.decode(payload.encKey)
@@ -77,11 +92,17 @@ class RelinkContactViewModel(
         }.onSuccess {
             // In-person re-scan is the strongest assurance this flow can claim — defaulted, but
             // always shown for confirmation since a key change forces a fresh choice.
-            _uiState.update { it.copy(pendingLevel = VerificationLevel.VERY_HIGH, error = null) }
+            _uiState.update { it.copy(progress = null, pendingLevel = VerificationLevel.VERY_HIGH, error = null) }
         }.onFailure {
             hasScanned.set(false)
             _uiState.update { it.copy(error = R.string.qr_scan_error_fallback) }
         }
+    }
+
+    fun retry() {
+        collector.reset()
+        _uiState.update { it.copy(progress = null, error = null) }
+        hasScanned.set(false)
     }
 
     fun onLevelChange(level: VerificationLevel) {

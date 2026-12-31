@@ -874,7 +874,7 @@ class ShareService(
             // Matched on secretId: the request names the secret, and a holder keeps one share per
             // secret per sender.
             val plaintext = shareRepository.getPlaintextShare(request.secretId) ?: error("Share for secret ${request.secretId} not in local storage")
-            // Re-encrypt to the requester's *current* X25519 key — looked up live, not pinned at
+            // Re-encrypt to the requester's *current* encryption key — looked up live, not pinned at
             // deposit time. This is what lets reconstruction survive a sender key rotation/
             // recovery — the core reason the holder decrypts at pickup.
             val requesterContact = contactRepository.getByVerifyKey(request.senderKey) ?: error("Contact not found for requester")

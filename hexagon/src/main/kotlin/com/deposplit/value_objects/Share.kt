@@ -36,7 +36,7 @@ enum class ShareRequestState { PENDING, APPROVED, DENIED }
 data class ShareMetadata(
     val id: UUID,           // Deposit request ID
     val secretId: UUID,
-    // The holder's stable local contact id — not their Ed25519 key — so this record survives a
+    // The holder's stable local contact id — not their verify key — so this record survives a
     // holder key rotation/recovery.
     val contactId: UUID,
     // Last proof-of-custody observed for this holder: a relay-observed pickup/retrieve
@@ -68,9 +68,9 @@ data class ShareRequest(
     val k: Int? = null,
     val n: Int? = null,
     val mimeType: MimeType? = null,
-    // Ed25519 signature over PayloadCanonical.forOpen — see that object for what's signed.
+    // signature over PayloadCanonical.forOpen — see that object for what's signed.
     val senderSignature: ByteArray,
-    // Ed25519 signature over PayloadCanonical.forRespond; null while pending.
+    // signature over PayloadCanonical.forRespond; null while pending.
     val recipientSignature: ByteArray?,
 ) {
     override fun equals(other: Any?) = other is ShareRequest && id == other.id
