@@ -1,3 +1,27 @@
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2026-2027 Squeng AG
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
 package com.deposplit.driving_adapters
 
 import com.deposplit.driven_ports.IdentityStore
@@ -328,11 +352,12 @@ class IdentityServiceVerifyTest {
         assertEquals("passport", alice.openLabel(sealedToAlicesOldKey))
     }
 
-    // Cross-platform box vectors — the same two boxes, sealed once by BouncyCastle to one fixed
-    // recipient key, are opened by iOS, Android and phon alike. HPKE encapsulates afresh for every
-    // box, so a box cannot be reproduced byte for byte; what each platform proves is that it opens
-    // what was sealed elsewhere, which on iOS means by the other library. Identical fixtures are
-    // checked into iOS's IdentityServiceVerifyTests.swift and phon's IdentityServiceVerifyTests.scala.
+    // Cross-platform box vectors — a share and a label, each sealed once by BouncyCastle and once by
+    // CryptoKit to one fixed recipient key. HPKE encapsulates afresh for every box, so a box cannot be
+    // reproduced byte for byte; what each platform proves is that it opens what the other library
+    // sealed. phon's IdentityServiceVerifyTests.scala has the same four boxes, and iOS's
+    // IdentityServiceVerifyTests.swift the two from BouncyCastle. Those from CryptoKit were sealed by
+    // iOS's own IdentityService.
 
     private val vectorRecipientDecKey = ByteArray(32) { (0x20 + it).toByte() }
     private val vectorRecipientEncKey = XWingPrivateKeyParameters(vectorRecipientDecKey).publicKeyParameters.encoded
@@ -377,6 +402,46 @@ class IdentityServiceVerifyTest {
         5iEe1rzydQtinNW6XM6MgCsp6Ga634W3ZFY2ef4=
         """
     )
+    private val cryptoKitShareBox = base64(
+        """
+        A1SDf9Mz3bb1DU/pKmMR1UaXJA9bTvZjM4TyA/hqCn2cimXX2Lyeh8W4bR9JEMVUat6JoIdDf7riagEbrfIZ/yedA16S+8xDwVWe
+        1B1ViNAIH70fil1pNKjIkvMIMWSWbKHDgYyxfsi+psy1m7opanCurBGhaqFq0uRL5hhbEgYQb2A320hjBhuQ+lI/EWzltpM+M/7s
+        +vB4JRxG1UZ+26VBJdy7+l/UpFIzJNuGQjYGD0/n4mtk5KKMHM14clk3gxvV0ASiYU58My3NK1oJhbV/JxydHVQisJmxncQ9eaVc
+        FNSJEgOUr4+MFkr0k5Ie0TDPtPbzsUAsue+KdWwdA6dq6DPhR4WP2YMvvmdla5xRarHsRbF3JI/DIGtmHAC8bPIcahDyCq9k2sDv
+        RIFnwhwRwqBwHYFwkrwwap6iTNv23GRKpeCamyj5/1hMGDfl4EDq8T4CD2jsGazS+FTZgwCowoTic5MPXtDphts4rT/WEbKcfqmt
+        lAP7WHmMwAlQxrJhHubHSLmgCV09xXgmfyvl4AcSWpAteXHxk5NT1F/HhHWBAe+zUjg7FV60WphowNNQ0N7KXNSAXggRksBRHppu
+        VdSgRzybI2vCE2SbQ9tMEieXOnwlqmijx9ot13Ticaly0sXkoiEo3pA2UHyZ/buDEwuUu/YuUzIDBJ078xxO2/JMuq+PwB5aRJLn
+        V5W7lOzgk4fLihQDQab8Y9HEAAhRwbAtn7k2uBq5ZgAIMiQ8y+wgC0uDXDmtCrxR5/zdYdvMYPAC0NRsiUMZSeTY4fQg3rFRevUv
+        AtXl+o7266XftTbN+hA8jtUKzGWsoeiyBuB81FWCsuFt8iduGE7KVCMmRjGG/lNaB6gFbycWbxg8RCc5T/lu9rGhH0aMJslMiLtF
+        FKL4Iy1eaojETC0oltNxi9CtHqMZJFRvabfHvkQvHFe8RWChoBacBhqWIvbHo1wWW9uIslTgPl1S/B9Q9Qkc5IMV5cGFgWlUqTQE
+        zVxvp/2Af00eSUDdqDQc/FTgoxmsNOw48cimY4vfEJHGsopEaTiLmfXa3Qp4656OYDufYbUlmwatX+44O6Uw+cg4Q8UTlOy2OMcI
+        5WVm/QROAtMa1DCymDYZ8N4eVw5N/XznxsvQWAkLp3f9Kf1dwmCWxMyb06DIs1aPDpyIRjj161lF+Vv++JcktksAPeKq8eKhM5ze
+        FEzTYUVA2sCq+aTTWHpe5JsRsFGLdGv5Dwm35J1UTXozI9Dx48ee2wWwFV5awGCSqwyMi9OHpwZSy2TntOagtoA29vgdpRSL+adU
+        IFtUCUAZwBdh8f69ejSe1Ym9Xq1TCIwe9SUtl9pFS5eByyjxKrMMJBXY3gSV4tivIuLuP+J/TsuH2ZKQ3udq11mNDn9JA8ZHSOhz
+        vQu63460Y4PSm/8K2IaWQLS7XsasDHmXzRlK0Y7QllOEaTI6CCbBw1KlfUGQekrBAWmh+Jo2TBx7YT2rpJhNlBu+LWu/UXWmVV7/
+        knBGF/BALpKVG15cn1E73DiWDlcVl9z3AgywZGs+5A==
+        """
+    )
+    private val cryptoKitLabelBox = base64(
+        """
+        A6hJzDnRil5jruGoQQdM64bWT8GLHq/9dh1+lGkWDKBpgvMFmg8kbWh+hTjrWKNiknw/RosBuahhBRzi7L6ODsQXfyM5GmZD3qeD
+        Mj2k+OC+EaTWiwqv/EoRuviNbHoscuCWVizbPaele10Syb0APqZHeqUzGaNkyIWr9HQ22kxcckRqhpL4r3Y5u2BEcPpldFZadH+h
+        uh6OZk5x7F2MWPN/3FOG2UimTaM4G8lauqWZ84QHXHakjELHjwrXRKJJdsJnCXoBXOSEPsFeU4dZSGqcwg1qMPXWRgZBEORi7yhA
+        uAKxbU9zJ0LruD7IKxKsq4tLHBJHE887HSuezW+ECwyalTynAwLJQAvSbLr7ZxT+14OWqQRZTBimeQ/ew+PKVmW5nOjz39vA8Fsh
+        whOPVr7nRYjp+m7KxEfwgLZlauzi4LO8nPa89bX4/uaD1/g2sRU1tGH9SeZF6xUVkp7+su873y0kPmKMMDDCTbbkv2zLHYF6WLvg
+        skOvIRUYaB2cnCGoL/umwbcudZMHmi846eATbGbhpSUgEsoY6yRd47xn4iYWG5nMmsj/XcXDRVdN0YmCh9OH1NBbSw11dEbzugID
+        mUjSNNgO75+BEeWdr1i45VjBeFf4AKSqzneapzFItdGjZIDTmuZoNPhTCb5SLomMIp7siRzGBGySxYG/Wo3MfPh/PeVmAtCL214Z
+        xretzbeoVZRSiGU4eRHFe546MIYOUWghrX6JRJJniVOcGWLV+7LjKtd6L8FBIXsU6VzmXFh5sv9pMT0irB6napGLNvlvOus2Fhlr
+        n34ZftSMHZx78octiXQNLn0u0ahCJ9QjgLnkJ+jy2dBW81Gf8TnOIH7g2KBXRG2WUirpIPV2OAL4nRpmOL/gKIt8WhfMNzGTTioF
+        1qiMXGO8N4aZkneHgPV7MJwiuJfkms5tIsePGamz94dEcn88+kzZmc45zaKVOsz9DpAWvY26tNDSkQ4VvE6ryTgpcty9bA9Tl9N3
+        wJP5ZLgZTYyltBTuIXw6b9/XsmROS2e4KzRetCTTgzPtWpayPzB3HtcYJ8kA4392tliRpW7ukonzSiHtnjkttUwGMq9Ifaq4TU3v
+        Y5M4DHXfFMOwe9nTHvYGdqGH8y6ysFSXO0MASxwvjJo+f0FvU0+MNunvU6SHawlLowJOli6bruV5vH5CwcvFVOOtxXUcpok8Omdx
+        3jcIOJe/X8hEIw6B6fsD9iYxXzVIT8oHNINGlaqyhsWK/c++OKYDJ6S2ec4Q7wVjprmRRoCsk7766DyAfszcB9+iKFgICA1gOmPu
+        KOiiToP9ZNNvzeQ0D0ePsaj3/AMvu/9vIQJ5sFghMEbI9019W3kCmTbk4qKsH8W/iGwn/RcjxTcR26VWMgpfnDGi6bRgXvKOHF5W
+        t0IATwpHupfxx3lMjdC9KlKXy6nt/HA6rpZ+uAzgrumVayyquLnqjyyO0yX4qbHSQ3h4AkDBBW/Pdu3/0ApW7LVLX0O15QLqV7fd
+        HvnL4qsv6129RECv8aSeuOtONwFXM+mejOJ6x5o=
+        """
+    )
 
     // The MIME decoder skips the line breaks and the indentation.
     private fun base64(s: String): ByteArray = Base64.getMimeDecoder().decode(s)
@@ -399,5 +464,12 @@ class IdentityServiceVerifyTest {
         val recipient = vectorRecipient()
         assertEquals("a share of a secret", String(recipient.decrypt(bouncyCastleShareBox), Charsets.UTF_8))
         assertEquals("Bitcoin seed \uD83D\uDD11", recipient.openLabel(bouncyCastleLabelBox))
+    }
+
+    @Test
+    fun `the CryptoKit vector boxes open`() {
+        val recipient = vectorRecipient()
+        assertEquals("a share of a secret", String(recipient.decrypt(cryptoKitShareBox), Charsets.UTF_8))
+        assertEquals("Bitcoin seed \uD83D\uDD11", recipient.openLabel(cryptoKitLabelBox))
     }
 }

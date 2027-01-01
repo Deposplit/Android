@@ -25,14 +25,13 @@ Android-specific guidance for Claude Code is in [CLAUDE.md](CLAUDE.md).
   it, but deployment does not.
 - An AVD on **API 35 or later**, or a physical device.
 
-Versions are pinned in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`:
-AGP 9.3.2, Kotlin 2.4.10, Compose BOM 2026.08.00, BouncyCastle 1.85.2, Gradle 9.7.1,
-compileSdk 37, targetSdk 36, minSdk 35.
+Plugin and library versions are pinned in `gradle/libs.versions.toml`, Gradle's own in
+`gradle/wrapper/gradle-wrapper.properties`, and the SDK levels in `app/build.gradle.kts`.
 
 ## Build and test
 
 ```bash
-./gradlew test                    # JVM unit tests — no device needed (213 :hexagon, 26 :app)
+./gradlew test                    # JVM unit tests — no device needed (226 :hexagon, 33 :app)
 ./gradlew :app:lintDebug          # the four gated lint checks
 ./gradlew :hexagon:test           # the domain only
 ./gradlew :hexagon:test --tests "com.deposplit.shamir.ShamirTest"
@@ -72,15 +71,17 @@ Packages use `snake_case` to mirror the Scala relay hexagon.
 
 **`:hexagon`** — `driving_ports/` (`Identity`, `ContactManagement`, `ShareManagement`,
 `CatalogManagement`), `driving_adapters/` (the services implementing them, plus
-`ShareEncryption`), `driven_ports/` (ten interfaces the domain needs from the world:
-`IdentityStore`, `ContactRepository`, `ShareRepository`, `ShareMetadataRepository`,
-`SecretRepository`, `KeyConflictRepository`, `ShareRelay`,
-`ShareRelayResolver`, `RelaySettings`), `value_objects/`, and `shamir/Shamir.kt`.
+`ShareEncryption`), `driven_ports/` (eleven interfaces the domain needs from the world:
+`IdentityStore`, `ContactRepository`, `ContactRelinkRepository`, `ShareRepository`,
+`ShareMetadataRepository`, `SecretRepository`, `KeyConflictRepository`, `ShareRelay`,
+`ShareRelayResolver`, `RelaySettings`, `PurchaseRepository`), `value_objects/`, and
+`shamir/Shamir.kt`.
 
 **`:app`** — `api/` (relay client, resolver, defaults), `auth/` (Keystore-backed identity
-store), `contacts/` and `shares/` (JSON-file repositories), `settings/`, and `ui/` split by
-screen: `home`, `contacts`, `deposit`, `sharedetail`, `repair`, `requests`, `qr`,
-`settings`, `signin`, `biometric`, `reconstruction`, `theme`.
+store), `contacts/` and `shares/` (JSON-file repositories), `settings/`, `purchases/` (the
+Premium entitlement), `background/` (the daily refresh and its notification), and `ui/` split by
+screen: `home`, `contacts`, `deposit`, `secretdetail`, `sharedetail`, `repair`, `requests`, `qr`,
+`settings`, `paywall`, `signin`, `biometric`, `reconstruction`, `theme`.
 
 Adapters may depend on `:hexagon` ports and on Android libraries. They must never depend on
 UI code.
@@ -97,15 +98,19 @@ Start a relay from `deposplit.com/`:
 sbt run -Dconfig.file=conf/localhost.conf
 ```
 
-Then, in the app's **Settings** screen (gear icon on Home), set the default relay to:
+The default relay sits behind Premium, which cannot be bought on Android yet. So set
+`FAKE_PREMIUM=true` in `local.properties` and rebuild; the release build ignores that key. Then, in
+the app's **Settings** screen (gear icon on Home), set the default relay to:
 
 - `http://10.0.2.2:9000` on an emulator — the alias the emulator uses to reach your host.
   Cleartext to that host is already permitted by
   `app/src/debug/res/xml/network_security_config.xml`.
-- `http://<your-LAN-IP>:9000` on a physical device, on the same Wi-Fi. The `10.0.2.2` alias
-  is emulator-only.
+- `http://localhost:9000` on a physical device, after `adb reverse tcp:9000 tcp:9000`, which has to
+  be run again after every reconnect. The `10.0.2.2` alias is emulator-only, and a LAN IP is refused
+  because that file does not permit cleartext to it. The full phone setup is in
+  [Manual testing](https://github.com/Deposplit/deposplit.com/blob/main/docs/testing.md#an-android-phone).
 
-One-time per fresh install; the setting persists across restarts. No rebuild needed.
+One-time per fresh install; the setting persists across restarts.
 
 A contact may additionally carry its own `relayBaseUrl` override, which takes precedence for
 that contact's traffic — see the architecture doc on Bring Your Own Relay.
@@ -150,4 +155,8 @@ cannot run side by side, so default setup stays off in the repository settings.
 
 ## Licence
 
-MIT. Copyright © 2026 [Squeng AG](https://www.squeng.com).
+MIT. Copyright © 2026-2027 [Squeng AG](https://www.squeng.com).
+
+[Shamir's Secret Sharing](hexagon/src/main/kotlin/com/deposplit/shamir/Shamir.kt) is ported from
+[privy-io/shamir-secret-sharing](https://github.com/privy-io/shamir-secret-sharing), Copyright 2023
+Horkos, Inc., which is licensed under [Apache-2.0](LICENSES/Apache-2.0.txt).

@@ -100,9 +100,10 @@ JVM Gradle uses.
 A running daemon caches all of this, so after changing anything in this area run
 `./gradlew --stop` (`.\gradlew.bat --stop`) once before believing the result.
 
-Versions are pinned in `gradle/libs.versions.toml`: AGP 9.3.2, Kotlin 2.4.10, BouncyCastle
-1.85.2, Compose BOM 2026.08.00, biometric 1.1.0. Gradle wrapper 9.7.1. compileSdk 37,
-targetSdk 36, minSdk 35.
+Plugin and library versions are pinned in `gradle/libs.versions.toml`, Gradle's own in
+`gradle/wrapper/gradle-wrapper.properties`, and the SDK levels in `app/build.gradle.kts`. Read them
+there, and do not copy the numbers into this file or the README: Dependabot updates the pins, not
+the prose.
 
 ## Module boundary
 
@@ -251,7 +252,7 @@ iOS therefore has no counterpart to this flag and does not need one.
 ## Build and test
 
 ```bash
-./gradlew test                    # JVM unit tests (224 in :hexagon, 33 in :app) — what CI runs
+./gradlew test                    # JVM unit tests (226 in :hexagon, 33 in :app) — what CI runs
 ./gradlew :app:lintDebug          # the four gated lint checks — also what CI runs
 ./gradlew :hexagon:test           # domain only
 ./gradlew :hexagon:test --tests "com.deposplit.shamir.ShamirTest"
@@ -278,6 +279,11 @@ Manual end-to-end flows are in the hub's
 - Strings are localised in `values/strings.xml` and `values-de/strings.xml`. Keep both in
   sync — an untranslated string is a bug, not a TODO.
 - Line endings are CRLF; `core.autocrlf` handles conversion, so do not hand-convert.
+- Every source file we create or change carries the MIT licence header, worded as in
+  `hexagon/src/test/kotlin/com/deposplit/value_objects/PayloadCanonicalVectorTest.kt`, with the
+  line `Copyright (c) 2026-2027 Squeng AG`. Add the header where it is missing, and move an older
+  line's end year to the current one. Do it to the files being changed anyway, not as a sweep.
+  Build scripts, configuration and resources go without.
 - Do not reference work items by number in comments. Say what the code does and why.
 - Changes to shared concepts — ports, value objects, canonical byte constructions — should
   land on iOS and the relay too. `PayloadCanonical` in particular is **append-only**, and its
